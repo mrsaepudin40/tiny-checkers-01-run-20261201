@@ -8,17 +8,17 @@ for q in range(32):
   a+=1-(d>1)*2;b+=-1+(d%2)*2;J.append(a*4+(b>>1) if 0<=a<8 and 0<=b<8 else -1)
 M=[-1,8,4,8,0,0,0,-1,1,5,5,2,4,7,7,3,6,10,10,7,11,14,14,10,15,16,16,16,0,0,0,-1]
 G=[-6,0,3,-3,0,6,3,-3,0,6,9,3,6,12,9,3,3,9,12,6,3,9,6,0,-3,3,6,0,-3,3,0,-6]
-N=0;L=0;X=0;T={};H=[];GP=0;NB=4000
-lb=lambda x:(x&-x).bit_length()-1
+N=0;L=0;X=0;T={};H=[];KL=[];GP=0;NB=16000
+D0=(0,1,2,3);D1=(0,1);D2=(2,3)
 def ev(B,W,K,s):
  m=p=n=0;x=B
  while x:
-  q=lb(x);x^=1<<q;n+=1
+  q=x.bit_length()-1;x^=1<<q;n+=1
   if K>>q&1:m+=180;p+=G[q]
   else:m+=100;p+=M[q]
  x=W
  while x:
-  q=lb(x);x^=1<<q;n+=1
+  q=x.bit_length()-1;x^=1<<q;n+=1
   if K>>q&1:m-=180;p-=G[31-q]
   else:m-=100;p-=M[31-q]
  return (m+p+int(m*(24-n)/96))*(1-2*s)
@@ -36,13 +36,14 @@ def gn(B,W,K,s):
     if (st,ln,w) not in sn and not sn.add((st,ln,w)):mv.append((st,ln,w,pa+(ln,),1))
    else:jp(st,ln,kg,ds,o&~(1<<md),t&~(1<<md),w,pa+(ln,))
   if not an and tk and (st,sq,tk) not in sn and not sn.add((st,sq,tk)):mv.append((st,sq,tk,pa,0))
- pc=[];x=us
+ x=us
  while x:
-  q=lb(x);x^=1<<q;kg=K>>q&1;pc.append((q,kg,(0,1,2,3) if kg else (0,1) if s==0 else (2,3)))
- for q,kg,ds in pc:jp(q,q,kg,ds,oc&~(1<<q),th,0,(q,))
+  q=x.bit_length()-1;x^=1<<q;kg=K>>q&1;jp(q,q,kg,D0 if kg else D1 if s==0 else D2,oc&~(1<<q),th,0,(q,))
  if mv:return mv
- for q,kg,ds in pc:
-  for d in ds:
+ x=us
+ while x:
+  q=x.bit_length()-1;x^=1<<q;kg=K>>q&1
+  for d in D0 if kg else D1 if s==0 else D2:
    t=S[q*4+d]
    if t>=0 and not oc>>t&1:mv.append((q,t,0,(q,t),1 if not kg and cr>>t&1 else 0))
  return mv
@@ -65,10 +66,10 @@ def sr(B,W,K,s,q,p,d,a,b):
  if d<=0 and not mv[0][2]:return ev(B,W,K,s)
  ky=(B,W,K,s,q);e=T.get(ky);tm=(-1,-1,-1)
  if e and e[0]>=d:
-  sc=e[2]+(-p if e[2]>99872 else p if e[2]<-99872 else 0)
+  sc=e[2]-p*(e[2]>99872)+p*(e[2]<-99872)
   if e[1]==1 or e[1]==2 and sc>=b or e[1]==3 and sc<=a:return sc
   tm=e[3]
- mv.sort(key=lambda m:-(6000000 if m[:3]==tm else 5000000+(m[2].bit_count()*4+(m[2]&K).bit_count())*2+m[4] if m[2] else 4000000 if m[4] else H[s*1024+m[0]*32+m[1]]))
+ mv.sort(key=lambda m:-(6000000 if m[:3]==tm else 5000000+(m[2].bit_count()*4+(m[2]&K).bit_count())*2 if m[2] else 4000000 if m[4] else 3000000 if m[:3]==KL[p] else H[s*1024+m[0]*32+m[1]]))
  a0=a;best=-100001;bm=mv[0]
  for m in mv:
   B2,W2,K2,s2,q2=ap(B,W,K,s,q,m);sc=-sr(B2,W2,K2,s2,q2,p+1,d-1,-b,-a)
@@ -76,17 +77,18 @@ def sr(B,W,K,s,q,p,d,a,b):
   if sc>best:best=sc;bm=m
   if sc>a:a=sc
   if a>=b:
-   if not m[2] and not m[4]:H[s*1024+m[0]*32+m[1]]+=d*d+1
+   if not m[2] and not m[4]:
+    KL[p]=m[:3];H[s*1024+m[0]*32+m[1]]+=d*d+1
    break
  if not X:
   fl=3 if best<=a0 else 2 if best>=b else 1
-  T[ky]=(d,fl,best+(p if best>99872 else -p if best<-99872 else 0),bm[:3])
+  T[ky]=(d,fl,best+p*(best>99872)-p*(best<-99872),bm[:3])
  return best
 def rt(B,W,K,s,q):
- global N,L,X,T,H
+ global N,L,X,T,H,KL
  mv=gn(B,W,K,s)
  if len(mv)==1:return mv[0]
- T={};H=[0]*2048;N=0;X=0;best=mv[0];od=mv
+ T={};H=[0]*2048;KL=[(-1,-1,-1)]*128;N=0;X=0;best=mv[0];od=mv
  for d in range(1,17):
   L=0 if d==1 else NB;a=-100001;sc=[]
   for m in od:
@@ -99,12 +101,10 @@ def rt(B,W,K,s,q):
   if sc[0][0]>=99872:break
  return best
 def po(p,b):
- r=u.Request(E+p,data=json.dumps(b).encode(),headers={"content-type":"application/json"})
+ r=u.Request(E+p,data=json.dumps(b).encode())
  with u.urlopen(r) as z:return json.load(z)
 def sn(sq):
  r=sq>>2;f=(sq&3)*2+(r&1);return "abcdefgh"[f]+str(r+1)
-def sq(n):
- return (int(n[1])-49)*4+(ord(n[0])-97)//2
 if __name__=="__main__":
  while True:
   g=po("/game",{})
@@ -121,6 +121,5 @@ if __name__=="__main__":
    GP=g["plies"];mv=rt(B,W,K,0 if ps[1]=="b" else 1,int(ps[2]));ms="".join(sn(x) for x in mv[3])
    if ms not in g["legal_moves"]:
     for lm in g["legal_moves"]:
-     ss=[sq(lm[i:i+2]) for i in range(0,len(lm),2)]
-     if ss[0]==mv[0] and ss[-1]==mv[1]:ms=lm;break
+     if lm[:2]==ms[:2] and lm[-2:]==ms[-2:]:ms=lm;break
    g=po("/move",{"game":g["game"],"move":ms})
